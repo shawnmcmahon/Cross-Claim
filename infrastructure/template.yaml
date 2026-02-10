@@ -1,0 +1,38 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: CrossClaim username checker Lambda
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 30
+    MemorySize: 256
+    Tracing: Active
+    Environment:
+      Variables:
+        NODE_OPTIONS: "--enable-source-maps"
+
+Resources:
+  CheckUsernameFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: crossclaim-check-username
+      Handler: index.handler
+      CodeUri: ../lambda/checkUsername
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            Path: /check
+            Method: post
+
+  CheckUsernameLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/crossclaim-check-username
+      RetentionInDays: 14
+
+Outputs:
+  CheckApiUrl:
+    Description: API Gateway endpoint for username checks
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/check"
