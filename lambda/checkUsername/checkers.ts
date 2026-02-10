@@ -65,7 +65,7 @@ export async function runPlatformCheck(
         return { platform, available: true, status: "available", url, checkedAt };
       }
       if (includesHint(text, ["suspended", "disabled", "banned"])) {
-        return { platform, available: false, status: "banned", url, checkedAt };
+        return { platform, available: false, status: "error", url, checkedAt };
       }
       if (response.ok || includesHint(text, rule.takenHints)) {
         return { platform, available: false, status: "taken", url, checkedAt };
@@ -93,3 +93,4 @@ export async function runPlatformCheck(
 
   return { platform, available: false, status: "error", url, checkedAt };
 }
+

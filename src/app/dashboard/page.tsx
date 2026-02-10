@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import UsernameInput from "@/components/UsernameInput";
 import PlatformSelector from "@/components/PlatformSelector";
 import ResultsGrid from "@/components/ResultsGrid";
@@ -8,12 +9,14 @@ import SuggestionCards from "@/components/SuggestionCards";
 import SearchHistory, { type SearchHistoryItem } from "@/components/SearchHistory";
 import Toast from "@/components/Toast";
 import { PLATFORM_CONFIGS } from "@/lib/platforms";
+import { AUTH_STORAGE_KEY, type SessionUser } from "@/lib/auth";
 import type { CheckResponse, PlatformKey, UsernameResult } from "@/lib/types";
 
 const HISTORY_STORAGE_KEY = "crossclaim.history.v1";
-const USER_STORAGE_KEY = "crossclaim.user.v1";
 
 export default function DashboardPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<SessionUser | null>(null);
   const [username, setUsername] = useState("");
   const [platforms, setPlatforms] = useState<PlatformKey[]>(
     PLATFORM_CONFIGS.map((platform) => platform.key),
@@ -22,22 +25,24 @@ export default function DashboardPage() {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [history, setHistory] = useState<SearchHistoryItem[]>([]);
   const [pendingPlatforms, setPendingPlatforms] = useState<PlatformKey[]>([]);
-  const [userEmail, setUserEmail] = useState("");
-  const [userName, setUserName] = useState("");
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [toastKind, setToastKind] = useState<"error" | "info">("info");
 
   useEffect(() => {
-    const userRaw = window.localStorage.getItem(USER_STORAGE_KEY);
-    if (userRaw) {
-      try {
-        const parsed = JSON.parse(userRaw) as { email?: string; name?: string };
-        setUserEmail(parsed.email ?? "");
-        setUserName(parsed.name ?? "");
-      } catch {
-        window.localStorage.removeItem(USER_STORAGE_KEY);
-      }
+    const authRaw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!authRaw) {
+      router.replace("/login");
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(authRaw) as SessionUser;
+      setUser(parsed);
+    } catch {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
+      router.replace("/login");
+      return;
     }
 
     const historyRaw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
@@ -48,7 +53,7 @@ export default function DashboardPage() {
     } catch {
       window.localStorage.removeItem(HISTORY_STORAGE_KEY);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (!toast) return;
@@ -59,16 +64,6 @@ export default function DashboardPage() {
   const persistHistory = useCallback((next: SearchHistoryItem[]) => {
     setHistory(next);
     window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
-  }, []);
-
-  const persistUser = useCallback((email: string, name: string) => {
-    window.localStorage.setItem(
-      USER_STORAGE_KEY,
-      JSON.stringify({
-        email: email.trim(),
-        name: name.trim(),
-      }),
-    );
   }, []);
 
   const runCheck = useCallback(
@@ -95,8 +90,8 @@ export default function DashboardPage() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(userEmail.trim() ? { "x-user-email": userEmail.trim() } : {}),
-            ...(userName.trim() ? { "x-user-name": userName.trim() } : {}),
+            ...(user?.email ? { "x-user-email": user.email } : {}),
+            ...(user?.name ? { "x-user-name": user.name } : {}),
           },
           body: JSON.stringify({
             username: nextUsername,
@@ -135,7 +130,7 @@ export default function DashboardPage() {
         setLoading(false);
       }
     },
-    [history, persistHistory, platforms, userEmail, userName, username],
+    [history, persistHistory, platforms, user, username],
   );
 
   const unavailableCount = useMemo(
@@ -143,66 +138,66 @@ export default function DashboardPage() {
     [results],
   );
 
+  if (!user) {
+    return (
+      <section className="min-h-screen px-6 py-10">
+        <div className="mx-auto w-full max-w-4xl">
+          <div className="panel p-6 text-sm text-[var(--text-dim)]">Loading dashboard...</div>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section className="min-h-screen px-4 py-8 md:px-8 md:py-10">
-      <div className="mx-auto grid w-full max-w-7xl gap-4 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-4">
-          <header className="panel p-6">
+    <section className="min-h-screen px-6 py-8 md:px-8 md:py-10">
+      <div className="mx-auto w-full max-w-7xl space-y-4">
+        <header className="panel flex flex-col gap-3 p-6 md:flex-row md:items-end md:justify-between">
+          <div>
             <p className="text-xs font-semibold tracking-[0.16em] text-[var(--text-dim)]">DASHBOARD</p>
-            <h1 className="mt-2 text-3xl font-bold md:text-4xl">CrossClaim Username Checker</h1>
-            <p className="mt-2 text-sm text-[var(--text-dim)]">
-              Check availability across {platforms.length} selected platforms with one request.
-            </p>
-            <div className="mt-4 grid gap-2 md:grid-cols-2">
-              <input
-                className="rounded-xl border border-[var(--line)] bg-black/10 px-3 py-2 text-sm outline-none"
-                placeholder="Email for Convex search history (optional)"
-                value={userEmail}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setUserEmail(value);
-                  persistUser(value, userName);
-                }}
-              />
-              <input
-                className="rounded-xl border border-[var(--line)] bg-black/10 px-3 py-2 text-sm outline-none"
-                placeholder="Display name (optional)"
-                value={userName}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setUserName(value);
-                  persistUser(userEmail, value);
-                }}
-              />
-            </div>
-          </header>
+            <h1 className="mt-1 text-3xl font-bold md:text-4xl">CrossClaim Username Checker</h1>
+            <p className="mt-1 text-sm text-[var(--text-dim)]">Signed in as {user.name} ({user.email})</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              window.localStorage.removeItem(AUTH_STORAGE_KEY);
+              router.push("/login");
+            }}
+            className="rounded-xl border border-[var(--line)] px-4 py-2 text-sm text-[var(--text-dim)] transition hover:text-[var(--text)]"
+          >
+            Log out
+          </button>
+        </header>
 
-          <UsernameInput value={username} onChange={setUsername} onSubmit={() => void runCheck()} loading={loading} />
-          <PlatformSelector selected={platforms} onChange={setPlatforms} disabled={loading} />
+        <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+          <div className="space-y-4">
+            <UsernameInput value={username} onChange={setUsername} onSubmit={() => void runCheck()} loading={loading} />
+            <PlatformSelector selected={platforms} onChange={setPlatforms} disabled={loading} />
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="panel p-4">
-              <p className="text-xs text-[var(--text-dim)]">Checked Platforms</p>
-              <p className="text-2xl font-bold">{results.length || platforms.length}</p>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="panel p-4">
+                <p className="text-xs text-[var(--text-dim)]">Checked Platforms</p>
+                <p className="text-2xl font-bold">{results.length || platforms.length}</p>
+              </div>
+              <div className="panel p-4">
+                <p className="text-xs text-[var(--text-dim)]">Unavailable / Issues</p>
+                <p className="text-2xl font-bold">{unavailableCount}</p>
+              </div>
             </div>
-            <div className="panel p-4">
-              <p className="text-xs text-[var(--text-dim)]">Unavailable / Issues</p>
-              <p className="text-2xl font-bold">{unavailableCount}</p>
-            </div>
+
+            <ResultsGrid results={results} pendingPlatforms={pendingPlatforms} loading={loading} />
+            <SuggestionCards username={username} suggestions={suggestions} onSelect={(value) => setUsername(value)} />
           </div>
 
-          <ResultsGrid results={results} pendingPlatforms={pendingPlatforms} loading={loading} />
-          <SuggestionCards username={username} suggestions={suggestions} onSelect={(value) => setUsername(value)} />
+          <SearchHistory
+            items={history}
+            onRerun={(item) => {
+              setUsername(item.username);
+              setPlatforms(item.platforms);
+              void runCheck(item.username, item.platforms);
+            }}
+          />
         </div>
-
-        <SearchHistory
-          items={history}
-          onRerun={(item) => {
-            setUsername(item.username);
-            setPlatforms(item.platforms);
-            void runCheck(item.username, item.platforms);
-          }}
-        />
       </div>
       <Toast message={toast} kind={toastKind} />
     </section>

@@ -58,10 +58,8 @@ export default function PlatformSelector({
                 disabled={disabled}
                 onChange={() => togglePlatform(platform.key)}
               />
-              <span
-                className={`inline-flex h-6 w-6 items-center justify-center rounded-full border ${platform.badgeStyle}`}
-              >
-                <Icon size={12} />
+              <span className={`inline-flex h-6 w-6 items-center justify-center ${platform.badgeStyle}`}>
+                <Icon size={13} />
               </span>
               <span>{platform.label}</span>
             </label>

@@ -11,7 +11,6 @@ type ResultsGridProps = {
 function statusBadgeClass(status: UsernameResult["status"]): string {
   if (status === "available") return "badge badge-available";
   if (status === "taken") return "badge badge-taken";
-  if (status === "banned") return "badge badge-banned";
   return "badge badge-error";
 }
 
@@ -50,10 +49,8 @@ export default function ResultsGrid({
                   className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-black/10 px-3 py-2"
                 >
                   <div className="flex items-center gap-2">
-                    <span
-                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full border ${platform.badgeStyle}`}
-                    >
-                      <Icon size={12} />
+                    <span className={`inline-flex h-6 w-6 items-center justify-center ${platform.badgeStyle}`}>
+                      <Icon size={13} />
                     </span>
                     <span className="font-medium">{platform.label}</span>
                   </div>
@@ -71,10 +68,8 @@ export default function ResultsGrid({
               className="reveal flex items-center justify-between rounded-xl border border-[var(--line)] bg-black/10 px-3 py-2"
             >
               <div className="flex items-center gap-2">
-                <span
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full border ${platform.badgeStyle}`}
-                >
-                  <Icon size={12} />
+                <span className={`inline-flex h-6 w-6 items-center justify-center ${platform.badgeStyle}`}>
+                  <Icon size={13} />
                 </span>
                 <span className="font-medium">{platform.label}</span>
               </div>

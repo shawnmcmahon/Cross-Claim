@@ -1,4 +1,4 @@
-export const ALL_STATUSES = ["available", "taken", "banned", "error"] as const;
+export const ALL_STATUSES = ["available", "taken", "error"] as const;
 
 export type UsernameStatus = (typeof ALL_STATUSES)[number];
 
@@ -34,3 +34,4 @@ export type CheckResponse = {
   results: UsernameResult[];
   suggestions: string[];
 };
+

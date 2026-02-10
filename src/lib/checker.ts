@@ -23,19 +23,21 @@ type CheckRule = {
   availableByStatus?: number[];
   takenHints?: string[];
   availableHints?: string[];
-  bannedHints?: string[];
+  treatOkAsTaken?: boolean;
 };
 
 const CHECK_RULES: Record<PlatformKey, CheckRule> = {
   youtube: {
     availableByStatus: [404],
+    treatOkAsTaken: true,
   },
   twitch: {
-    takenHints: ["twitch.tv/"],
-    availableHints: ["unless you've got a time machine"],
+    availableHints: ["unless you've got a time machine", "this channel is unavailable"],
+    treatOkAsTaken: true,
   },
   tiktok: {
     availableByStatus: [404],
+    availableHints: ["couldn't find this account"],
   },
   facebook: {
     availableHints: ["page isn't available", "content isn't available"],
@@ -53,16 +55,16 @@ const CHECK_RULES: Record<PlatformKey, CheckRule> = {
   telegram: {
     takenHints: ["if you have telegram, you can contact"],
     availableHints: ["username is not occupied"],
+    treatOkAsTaken: true,
   },
   steam: {
     availableHints: ["the specified profile could not be found"],
+    treatOkAsTaken: true,
   },
   amazon: {
     availableByStatus: [404],
   },
 };
-
-const DEFAULT_BANNED_HINTS = ["suspended", "banned", "withheld", "disabled"];
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -74,6 +76,14 @@ function normalizeText(raw: string): string {
 
 function pickUserAgent(attempt: number): string {
   return USER_AGENTS[attempt % USER_AGENTS.length] ?? USER_AGENTS[0];
+}
+
+function normalizeUsername(input: string): string {
+  return input
+    .trim()
+    .replace(/^@+/, "")
+    .replace(/[^a-zA-Z0-9._]/g, "")
+    .slice(0, 30);
 }
 
 function getStatusResult(
@@ -98,7 +108,7 @@ function includesAny(text: string, fragments: string[] = []): boolean {
 }
 
 function isUsernameStatus(value: string): value is UsernameStatus {
-  return value === "available" || value === "taken" || value === "banned" || value === "error";
+  return value === "available" || value === "taken" || value === "error";
 }
 
 async function cacheResult(cacheKey: string, username: string, result: UsernameResult) {
@@ -143,15 +153,8 @@ async function checkSinglePlatform(
       });
 
       const text = normalizeText(await response.text());
-      const bannedHints = [...DEFAULT_BANNED_HINTS, ...(rule.bannedHints ?? [])];
 
-      if (includesAny(text, bannedHints)) {
-        const result = getStatusResult(platform, username, "banned", checkedAt, "Banned cue detected");
-        await cacheResult(cacheKey, username, result);
-        return result;
-      }
-
-      if (rule.availableByStatus?.includes(response.status)) {
+      if (rule.availableByStatus?.includes(response.status) || response.status === 404) {
         const result = getStatusResult(platform, username, "available", checkedAt, `HTTP ${response.status}`);
         await cacheResult(cacheKey, username, result);
         return result;
@@ -169,14 +172,8 @@ async function checkSinglePlatform(
         return result;
       }
 
-      if (response.ok) {
+      if (response.ok && rule.treatOkAsTaken) {
         const result = getStatusResult(platform, username, "taken", checkedAt, `HTTP ${response.status}`);
-        await cacheResult(cacheKey, username, result);
-        return result;
-      }
-
-      if (response.status === 404) {
-        const result = getStatusResult(platform, username, "available", checkedAt, "HTTP 404 fallback");
         await cacheResult(cacheKey, username, result);
         return result;
       }
@@ -210,7 +207,16 @@ async function checkSinglePlatform(
 
 export async function checkUsernameAvailability(payload: CheckPayload): Promise<CheckResponse> {
   const checkedAt = Date.now();
-  const username = payload.username.trim();
+  const username = normalizeUsername(payload.username);
+  if (username.length < 3) {
+    return {
+      username,
+      checkedAt,
+      results: [],
+      suggestions: [],
+    };
+  }
+
   const platforms = payload.platforms.filter((platform): platform is PlatformKey => platform in PLATFORM_MAP);
 
   const results = await Promise.all(platforms.map((platform) => checkSinglePlatform(platform, username)));
