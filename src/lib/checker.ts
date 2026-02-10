@@ -41,16 +41,20 @@ const CHECK_RULES: Record<PlatformKey, CheckRule> = {
   },
   facebook: {
     availableHints: ["page isn't available", "content isn't available"],
+    treatOkAsTaken: true,
   },
   linkedin: {
     availableByStatus: [404],
     availableHints: ["profile not found"],
+    treatOkAsTaken: true,
   },
   instagram: {
     availableHints: ["sorry, this page isn't available"],
+    treatOkAsTaken: true,
   },
   x: {
     availableHints: ["this account doesn't exist"],
+    treatOkAsTaken: true,
   },
   telegram: {
     takenHints: ["if you have telegram, you can contact"],
@@ -119,22 +123,25 @@ async function cacheResult(cacheKey: string, username: string, result: UsernameR
 async function checkSinglePlatform(
   platform: PlatformKey,
   username: string,
+  options?: { forceRefresh?: boolean },
 ): Promise<UsernameResult> {
   const checkedAt = Date.now();
   const rule = CHECK_RULES[platform];
   const url = PLATFORM_MAP[platform].profileUrl(username);
   const cacheKey = `${platform}:${username.toLowerCase()}`;
 
+  const shouldBypassCache = options?.forceRefresh === true;
+
   const localHit = localCache.get(cacheKey);
-  if (localHit && checkedAt - localHit.checkedAt < LOCAL_CACHE_TTL_MS) {
+  if (!shouldBypassCache && localHit && checkedAt - localHit.checkedAt < LOCAL_CACHE_TTL_MS) {
     return {
       ...localHit,
       detail: "Local cache hit",
     };
   }
 
-  const convexHit = await getCachedPlatformResult(platform, username);
-  if (convexHit && checkedAt - convexHit.checkedAt < LOCAL_CACHE_TTL_MS && isUsernameStatus(convexHit.status)) {
+  const convexHit = shouldBypassCache ? null : await getCachedPlatformResult(platform, username);
+  if (!shouldBypassCache && convexHit && checkedAt - convexHit.checkedAt < LOCAL_CACHE_TTL_MS && isUsernameStatus(convexHit.status)) {
     const cached = getStatusResult(platform, username, convexHit.status, convexHit.checkedAt, "Convex cache hit");
     localCache.set(cacheKey, cached);
     return cached;
@@ -219,7 +226,11 @@ export async function checkUsernameAvailability(payload: CheckPayload): Promise<
 
   const platforms = payload.platforms.filter((platform): platform is PlatformKey => platform in PLATFORM_MAP);
 
-  const results = await Promise.all(platforms.map((platform) => checkSinglePlatform(platform, username)));
+  const results = await Promise.all(
+    platforms.map((platform) =>
+      checkSinglePlatform(platform, username, { forceRefresh: payload.forceRefresh }),
+    ),
+  );
   const unavailablePlatforms = results
     .filter((result) => result.status !== "available")
     .map((result) => result.platform);

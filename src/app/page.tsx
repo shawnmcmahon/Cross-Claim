@@ -1,7 +1,14 @@
+import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight, Search, ShieldCheck, Sparkles } from "lucide-react";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const session = await auth();
+  if (session.userId) {
+    redirect("/dashboard");
+  }
+
   return (
     <section className="min-h-screen px-6 py-10 md:px-10 md:py-14">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">

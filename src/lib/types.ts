@@ -26,6 +26,7 @@ export type UsernameResult = {
 export type CheckPayload = {
   username: string;
   platforms: PlatformKey[];
+  forceRefresh?: boolean;
 };
 
 export type CheckResponse = {

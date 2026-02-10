@@ -30,6 +30,7 @@ export async function POST(request: Request) {
     const requestPayload: CheckPayload = {
       username: body.username,
       platforms: body.platforms,
+      forceRefresh: body.forceRefresh === true,
     };
 
     let result;

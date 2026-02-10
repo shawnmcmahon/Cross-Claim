@@ -62,9 +62,14 @@ function DashboardContent() {
   }, []);
 
   const runCheck = useCallback(
-    async (targetUsername?: string, targetPlatforms?: PlatformKey[]) => {
+    async (
+      targetUsername?: string,
+      targetPlatforms?: PlatformKey[],
+      options?: { forceRefresh?: boolean },
+    ) => {
       const nextUsername = (targetUsername ?? username).trim();
       const nextPlatforms = targetPlatforms ?? platforms;
+      const forceRefresh = options?.forceRefresh === true;
       if (nextUsername.length < 3) {
         setToastKind("error");
         setToast("Username must be at least 3 characters.");
@@ -89,6 +94,7 @@ function DashboardContent() {
           body: JSON.stringify({
             username: nextUsername,
             platforms: nextPlatforms,
+            forceRefresh,
           }),
         });
 
@@ -158,6 +164,16 @@ function DashboardContent() {
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
           <div className="space-y-4">
             <UsernameInput value={username} onChange={setUsername} onSubmit={() => void runCheck()} loading={loading} />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => void runCheck(undefined, undefined, { forceRefresh: true })}
+                disabled={loading}
+                className="rounded-xl border border-[var(--line)] px-3 py-1.5 text-sm text-[var(--text-dim)] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Refresh (Ignore Cache)
+              </button>
+            </div>
             <PlatformSelector selected={platforms} onChange={setPlatforms} disabled={loading} />
 
             <div className="grid gap-4 md:grid-cols-2">
