@@ -26,9 +26,9 @@ export default function HomePage() {
             </Link>
             <Link
               className="inline-flex items-center gap-2 rounded-xl border border-[var(--line)] px-5 py-3 text-sm text-[var(--text-dim)]"
-              href="/dashboard"
+              href="/signup"
             >
-              Continue to dashboard
+              Create account
             </Link>
           </div>
         </header>

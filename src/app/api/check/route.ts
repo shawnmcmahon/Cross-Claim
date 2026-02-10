@@ -1,3 +1,4 @@
+import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { checkUsernameAvailability } from "@/lib/checker";
 import { getAwsRuntimeConfig } from "@/lib/aws";
@@ -10,6 +11,11 @@ function isPlatformArray(value: unknown): value is PlatformKey[] {
 
 export async function POST(request: Request) {
   try {
+    const session = await auth();
+    if (!session.userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const body = (await request.json()) as Partial<CheckPayload>;
 
     if (!body.username || typeof body.username !== "string") {
@@ -46,13 +52,15 @@ export async function POST(request: Request) {
       result = await checkUsernameAvailability(requestPayload);
     }
 
-    const userEmail = request.headers.get("x-user-email")?.trim();
-    const userName = request.headers.get("x-user-name")?.trim();
+    const claims = session.sessionClaims as Record<string, unknown> | undefined;
+    const userEmail = typeof claims?.email === "string" ? claims.email : undefined;
+    const userName = typeof claims?.name === "string" ? claims.name : undefined;
+
     if (userEmail) {
       try {
         await saveSearchToConvex({
           email: userEmail,
-          name: userName || undefined,
+          name: userName,
           username: result.username,
           platforms: requestPayload.platforms,
           results: result.results,

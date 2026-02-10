@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { UserButton, useUser } from "@clerk/nextjs";
 import UsernameInput from "@/components/UsernameInput";
 import PlatformSelector from "@/components/PlatformSelector";
 import ResultsGrid from "@/components/ResultsGrid";
@@ -9,14 +9,24 @@ import SuggestionCards from "@/components/SuggestionCards";
 import SearchHistory, { type SearchHistoryItem } from "@/components/SearchHistory";
 import Toast from "@/components/Toast";
 import { PLATFORM_CONFIGS } from "@/lib/platforms";
-import { AUTH_STORAGE_KEY, type SessionUser } from "@/lib/auth";
 import type { CheckResponse, PlatformKey, UsernameResult } from "@/lib/types";
 
 const HISTORY_STORAGE_KEY = "crossclaim.history.v1";
 
-export default function DashboardPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<SessionUser | null>(null);
+function AuthConfigNotice() {
+  return (
+    <section className="min-h-screen px-6 py-10">
+      <div className="mx-auto w-full max-w-4xl">
+        <div className="panel p-6 text-sm text-[var(--text-dim)]">
+          Clerk auth is not configured. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in `.env.local`.
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function DashboardContent() {
+  const { user, isLoaded } = useUser();
   const [username, setUsername] = useState("");
   const [platforms, setPlatforms] = useState<PlatformKey[]>(
     PLATFORM_CONFIGS.map((platform) => platform.key),
@@ -30,21 +40,6 @@ export default function DashboardPage() {
   const [toastKind, setToastKind] = useState<"error" | "info">("info");
 
   useEffect(() => {
-    const authRaw = window.localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!authRaw) {
-      router.replace("/login");
-      return;
-    }
-
-    try {
-      const parsed = JSON.parse(authRaw) as SessionUser;
-      setUser(parsed);
-    } catch {
-      window.localStorage.removeItem(AUTH_STORAGE_KEY);
-      router.replace("/login");
-      return;
-    }
-
     const historyRaw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
     if (!historyRaw) return;
     try {
@@ -53,7 +48,7 @@ export default function DashboardPage() {
     } catch {
       window.localStorage.removeItem(HISTORY_STORAGE_KEY);
     }
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -90,8 +85,6 @@ export default function DashboardPage() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(user?.email ? { "x-user-email": user.email } : {}),
-            ...(user?.name ? { "x-user-name": user.name } : {}),
           },
           body: JSON.stringify({
             username: nextUsername,
@@ -130,7 +123,7 @@ export default function DashboardPage() {
         setLoading(false);
       }
     },
-    [history, persistHistory, platforms, user, username],
+    [history, persistHistory, platforms, username],
   );
 
   const unavailableCount = useMemo(
@@ -138,7 +131,7 @@ export default function DashboardPage() {
     [results],
   );
 
-  if (!user) {
+  if (!isLoaded || !user) {
     return (
       <section className="min-h-screen px-6 py-10">
         <div className="mx-auto w-full max-w-4xl">
@@ -148,6 +141,8 @@ export default function DashboardPage() {
     );
   }
 
+  const userEmail = user.primaryEmailAddress?.emailAddress ?? "";
+
   return (
     <section className="min-h-screen px-6 py-8 md:px-8 md:py-10">
       <div className="mx-auto w-full max-w-7xl space-y-4">
@@ -155,18 +150,9 @@ export default function DashboardPage() {
           <div>
             <p className="text-xs font-semibold tracking-[0.16em] text-[var(--text-dim)]">DASHBOARD</p>
             <h1 className="mt-1 text-3xl font-bold md:text-4xl">CrossClaim Username Checker</h1>
-            <p className="mt-1 text-sm text-[var(--text-dim)]">Signed in as {user.name} ({user.email})</p>
+            <p className="mt-1 text-sm text-[var(--text-dim)]">Signed in as {user.fullName ?? "User"} ({userEmail})</p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              window.localStorage.removeItem(AUTH_STORAGE_KEY);
-              router.push("/login");
-            }}
-            className="rounded-xl border border-[var(--line)] px-4 py-2 text-sm text-[var(--text-dim)] transition hover:text-[var(--text)]"
-          >
-            Log out
-          </button>
+          <UserButton afterSignOutUrl="/login" />
         </header>
 
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
@@ -202,4 +188,12 @@ export default function DashboardPage() {
       <Toast message={toast} kind={toastKind} />
     </section>
   );
+}
+
+export default function DashboardPage() {
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    return <AuthConfigNotice />;
+  }
+
+  return <DashboardContent />;
 }
