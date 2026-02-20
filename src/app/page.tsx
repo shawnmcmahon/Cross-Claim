@@ -1,63 +1,56 @@
-import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { ArrowRight, Search, ShieldCheck, Sparkles } from "lucide-react";
+import { Bricolage_Grotesque } from "next/font/google";
 
-export default async function HomePage() {
-  const session = await auth();
-  if (session.userId) {
-    redirect("/dashboard");
-  }
+const font = Bricolage_Grotesque({
+  subsets: ["latin"],
+  weight: ["400", "600", "700", "800"],
+  display: "swap",
+});
 
+const designs = [
+  { path: "/1", name: "Terminal", desc: "CLI emulator. Monospace. Phosphor green on black.", bg: "#0d1117", fg: "#00ff41" },
+  { path: "/2", name: "Atelier", desc: "Ultra-minimal luxury. Serif. Cream and gold.", bg: "#f8f6f3", fg: "#1a1a1a" },
+  { path: "/3", name: "Mission Control", desc: "Dense sidebar dashboard. Dark with indigo accents.", bg: "#0c0e14", fg: "#818cf8" },
+  { path: "/4", name: "Billboard", desc: "Oversized brutalist. Massive type. Black, white, red.", bg: "#fafafa", fg: "#000000" },
+  { path: "/5", name: "Bento", desc: "Mixed-size card grid. Aurora pastel gradients.", bg: "#1e1b4b", fg: "#c4b5fd" },
+];
+
+export default function GalleryPage() {
   return (
-    <section className="min-h-screen px-6 py-10 md:px-10 md:py-14">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
-        <header className="panel p-8 md:p-12">
-          <p className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-3 py-1 text-xs font-semibold tracking-[0.12em] text-[var(--text-dim)]">
-            <Sparkles size={14} />
-            CROSSCLAIM
-          </p>
-          <h1 className="mt-5 max-w-4xl text-4xl font-bold leading-tight md:text-6xl">
-            Find a username you can claim everywhere.
-          </h1>
-          <p className="mt-4 max-w-2xl text-base text-[var(--text-dim)] md:text-lg">
-            One query across major social and streaming platforms, with practical alternatives when your first choice is taken.
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Link
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 font-semibold text-black transition hover:brightness-95"
-              href="/login"
-            >
-              Sign in
-              <ArrowRight size={18} />
-            </Link>
-            <Link
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--line)] px-5 py-3 text-sm text-[var(--text-dim)]"
-              href="/signup"
-            >
-              Create account
-            </Link>
-          </div>
-        </header>
+    <div className={`${font.className} min-h-screen bg-[#08080a] px-6 py-16 text-white md:px-12 md:py-24`}>
+      <div className="mx-auto max-w-5xl">
+        <p className="text-xs font-semibold uppercase tracking-[0.35em] text-neutral-500">CrossClaim</p>
+        <h1 className="mt-3 text-4xl font-extrabold leading-tight md:text-6xl">
+          Five experiences.
+          <br />
+          <span className="text-neutral-500">One tool.</span>
+        </h1>
+        <p className="mt-4 max-w-lg text-base text-neutral-400">
+          Each design is a complete, standalone username checker with its own visual system, layout, and personality. Pick one.
+        </p>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          <article className="panel p-6">
-            <Search size={18} />
-            <h2 className="mt-3 text-xl font-semibold">Cross-platform checks</h2>
-            <p className="mt-2 text-sm text-[var(--text-dim)]">Search once and see per-platform status in a single view.</p>
-          </article>
-          <article className="panel p-6">
-            <ShieldCheck size={18} />
-            <h2 className="mt-3 text-xl font-semibold">Safer classification</h2>
-            <p className="mt-2 text-sm text-[var(--text-dim)]">Uncertain responses resolve to error instead of wrong account labels.</p>
-          </article>
-          <article className="panel p-6">
-            <Sparkles size={18} />
-            <h2 className="mt-3 text-xl font-semibold">Smart alternatives</h2>
-            <p className="mt-2 text-sm text-[var(--text-dim)]">Suggestions are generated and re-checked on your selected platforms.</p>
-          </article>
+        <div className="mt-16 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {designs.map((d, i) => (
+            <Link
+              key={d.path}
+              href={d.path}
+              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-neutral-800 p-6 transition-all duration-300 hover:border-neutral-600 hover:shadow-[0_0_40px_rgba(255,255,255,0.04)]"
+              style={{ background: d.bg, minHeight: 220 }}
+            >
+              <div>
+                <span className="text-xs font-bold uppercase tracking-widest opacity-40" style={{ color: d.fg }}>
+                  Design {i + 1}
+                </span>
+                <h2 className="mt-2 text-2xl font-bold" style={{ color: d.fg }}>{d.name}</h2>
+                <p className="mt-2 text-sm leading-relaxed opacity-60" style={{ color: d.fg }}>{d.desc}</p>
+              </div>
+              <div className="mt-6 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ color: d.fg }}>
+                Enter &rarr;
+              </div>
+            </Link>
+          ))}
         </div>
       </div>
-    </section>
+    </div>
   );
 }

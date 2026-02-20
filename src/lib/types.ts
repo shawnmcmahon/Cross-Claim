@@ -36,3 +36,12 @@ export type CheckResponse = {
   suggestions: string[];
 };
 
+export type SearchHistoryItem = {
+  id: string;
+  username: string;
+  platforms: PlatformKey[];
+  results: UsernameResult[];
+  suggestions: string[];
+  checkedAt: number;
+};
+
